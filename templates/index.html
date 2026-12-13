@@ -1,0 +1,437 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Dashboard Live de NPS | CS Ops</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet" />
+  <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.7/dist/chart.umd.min.js" defer></script>
+  <style>
+    :root {
+      --bg: #f8fafc; --card: #fff; --muted: #f1f5f9; --border: #e2e8f0;
+      --text: #0f172a; --soft: #64748b; --green: #10b981; --blue: #0ea5e9;
+      --amber: #f59e0b; --red: #ef4444;
+    }
+    * { box-sizing: border-box; }
+    body { margin: 0; font-family: "Inter", system-ui, -apple-system, Segoe UI, sans-serif; background: var(--bg); color: var(--text); -webkit-font-smoothing: antialiased; }
+    .wrap { max-width: 1200px; margin: 0 auto; padding: 26px 20px 44px; display: flex; flex-direction: column; gap: 18px; }
+    .card { background: var(--card); border: 1px solid var(--border); border-radius: 14px; padding: 20px; box-shadow: 0 1px 3px rgba(15,23,42,.05), 0 4px 14px rgba(15,23,42,.03); }
+    .hidden { display: none !important; }
+    header { display: flex; justify-content: space-between; align-items: flex-end; gap: 14px; flex-wrap: wrap; }
+    .eyebrow { display: inline-block; font-size: .72rem; font-weight: 700; letter-spacing: .08em; text-transform: uppercase; color: var(--blue); margin-bottom: 4px; }
+    h1 { margin: 0; font-size: 1.7rem; letter-spacing: -.02em; }
+    .sub { margin: 4px 0 0; color: var(--soft); font-size: .88rem; }
+    .status { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
+    .badge { display: inline-flex; align-items: center; padding: 4px 10px; border-radius: 999px; font-size: .76rem; font-weight: 600; white-space: nowrap; }
+    .b-live, .b-excellence { background: #d1fae5; color: #065f46; }
+    .b-quality { background: #e0f2fe; color: #0369a1; }
+    .b-fallback, .b-improvement { background: #fef3c7; color: #92400e; }
+    .b-critical { background: #fee2e2; color: #991b1b; }
+    .b-neutral { background: var(--muted); color: #475569; }
+    .alert { background: #fffbeb; border: 1px solid #fcd34d; color: #92400e; border-radius: 12px; padding: 13px 16px; font-size: .88rem; line-height: 1.45; }
+    .filters { display: flex; gap: 12px; flex-wrap: wrap; align-items: flex-end; }
+    .field { display: flex; flex-direction: column; gap: 5px; }
+    .field label { font-size: .76rem; font-weight: 600; color: var(--soft); }
+    input[type="date"] { height: 38px; padding: 0 10px; border: 1px solid var(--border); border-radius: 9px; font: inherit; font-size: .86rem; color: var(--text); background: #fff; }
+    .seg { display: inline-flex; background: var(--muted); padding: 3px; border-radius: 10px; border: 1px solid var(--border); gap: 2px; }
+    .seg button { height: 32px; padding: 0 14px; border: 0; background: transparent; border-radius: 7px; font: inherit; font-size: .84rem; font-weight: 600; cursor: pointer; color: #475569; transition: background .15s, color .15s; }
+    .seg button.active { background: #fff; color: var(--text); box-shadow: 0 1px 2px rgba(15,23,42,.08); }
+    .actions { display: flex; gap: 8px; flex-wrap: wrap; margin-left: auto; }
+    .btn { height: 38px; padding: 0 14px; border-radius: 9px; border: 1px solid var(--border); background: #fff; font: inherit; font-size: .86rem; font-weight: 600; cursor: pointer; text-decoration: none; color: var(--text); display: inline-flex; align-items: center; transition: background .15s, opacity .15s; }
+    .btn:hover:not(:disabled) { background: var(--muted); }
+    .btn:disabled { opacity: .6; cursor: not-allowed; }
+    .btn-dark { background: var(--text); color: #fff; border-color: var(--text); }
+    .btn-dark:hover:not(:disabled) { background: #1e293b; }
+    .quick { display: flex; gap: 8px; flex-wrap: wrap; align-items: center; margin-top: 14px; padding-top: 12px; border-top: 1px solid var(--muted); font-size: .8rem; color: var(--soft); }
+    .chip { padding: 5px 11px; border-radius: 999px; border: 1px solid var(--border); background: #fff; color: #475569; cursor: pointer; font: inherit; font-size: .79rem; font-weight: 500; transition: all .15s; }
+    .chip:hover { background: var(--muted); color: var(--text); }
+    .chip.active { background: var(--text); border-color: var(--text); color: #fff; }
+    .err { color: #b91c1c; background: #fee2e2; padding: 10px 12px; border-radius: 9px; margin: 12px 0 0; font-size: .85rem; font-weight: 500; }
+    .kpis { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 16px; }
+    .kpi-card { display: flex; flex-direction: column; justify-content: space-between; gap: 8px; }
+    .kpi-label { font-size: .82rem; font-weight: 600; color: var(--soft); display: flex; justify-content: space-between; align-items: center; gap: 6px; white-space: nowrap; }
+    .kpi-card .badge { padding: 3px 8px; font-size: .72rem; }
+    .kpi-val { font-size: 2rem; font-weight: 700; letter-spacing: -.025em; line-height: 1.1; }
+    .kpi-sub { font-size: .82rem; color: var(--soft); margin: 0; }
+    .gauge-track { height: 7px; border-radius: 999px; background: var(--muted); overflow: hidden; margin-top: 2px; }
+    .gauge-fill { height: 100%; border-radius: 999px; background: var(--blue); transition: width .25s ease, background-color .25s ease; }
+    .gauge-scale { display: flex; justify-content: space-between; font-size: .68rem; color: var(--soft); margin-top: 3px; }
+    .charts { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 16px; }
+    .wide { grid-column: span 2; }
+    .chart-box { position: relative; height: 295px; }
+    .wide .chart-box { height: 320px; }
+    h2 { margin: 0 0 4px; font-size: 1.02rem; }
+    .card-sub { margin: 0 0 14px; font-size: .82rem; color: var(--soft); }
+    table { width: 100%; border-collapse: collapse; font-size: .87rem; }
+    th, td { padding: 11px 10px; border-bottom: 1px solid var(--muted); text-align: left; white-space: nowrap; }
+    th { font-size: .74rem; text-transform: uppercase; letter-spacing: .04em; color: var(--soft); border-bottom-color: var(--border); }
+    tbody tr:hover { background: #f8fafc; }
+    .num { text-align: right; font-variant-numeric: tabular-nums; }
+    footer { font-size: .81rem; color: var(--soft); display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 10px; padding-top: 4px; }
+    footer code { background: var(--muted); padding: 2px 6px; border-radius: 5px; color: var(--text); }
+    @media (max-width: 980px) { .kpis { grid-template-columns: repeat(2, minmax(0, 1fr)); } .actions { margin-left: 0; } }
+    @media (max-width: 700px) { .kpis, .charts { grid-template-columns: 1fr; } .wide { grid-column: span 1; } #range-hint { margin-left: 0 !important; width: 100%; } }
+  </style>
+</head>
+<body>
+  <div class="wrap">
+    <header>
+      <div>
+        <span class="eyebrow">CS Operations</span>
+        <h1>Dashboard Live de NPS</h1>
+        <p class="sub">Filtros por período e agregação dinâmica por Mês e Quarter</p>
+      </div>
+      <div class="status">
+        <span id="source-badge" class="badge b-neutral">Carregando...</span>
+        <span id="updated-at" class="sub"></span>
+        <button id="refresh-btn" class="btn btn-dark" type="button">Atualizar</button>
+      </div>
+    </header>
+
+    <div id="fallback-banner" class="alert hidden" role="status">
+      <strong>Fallback ativo (dados simulados):</strong>
+      <span id="fallback-reason"></span>
+      <span>Assim que o endpoint oficial retornar HTTP 200, os dados reais serão carregados automaticamente.</span>
+    </div>
+
+    <section class="card" aria-label="Filtros do dashboard">
+      <form id="filter-form" class="filters" novalidate>
+        <div class="field">
+          <label for="start-date">Data inicial</label>
+          <input id="start-date" type="date" />
+        </div>
+        <div class="field">
+          <label for="end-date">Data final</label>
+          <input id="end-date" type="date" />
+        </div>
+        <div class="field">
+          <label>Agregação</label>
+          <div class="seg" role="group" aria-label="Granularidade">
+            <button type="button" class="seg-btn active" data-g="month" aria-pressed="true">Por Mês</button>
+            <button type="button" class="seg-btn" data-g="quarter" aria-pressed="false">Por Quarter</button>
+          </div>
+        </div>
+        <div class="actions">
+          <button type="submit" class="btn btn-dark">Aplicar</button>
+          <button type="button" id="clear-btn" class="btn">Limpar</button>
+          <a id="csv-link" class="btn" href="/api/nps/export.csv">Exportar CSV</a>
+        </div>
+      </form>
+      <div class="quick" aria-label="Atalhos de período">
+        <span>Atalhos:</span>
+        <button type="button" class="chip active" data-r="all">Todo o período</button>
+        <button type="button" class="chip" data-r="1y">Último ano</button>
+        <button type="button" class="chip" data-r="6m">Últimos 6 meses</button>
+        <button type="button" class="chip" data-r="1q">Último quarter</button>
+        <span id="range-hint" style="margin-left:auto"></span>
+      </div>
+      <p id="err-msg" class="err hidden" role="alert"></p>
+    </section>
+
+    <section class="kpis" aria-label="Indicadores principais">
+      <article class="card kpi-card">
+        <div class="kpi-label"><span>NPS Geral</span><span id="zone-badge" class="badge b-neutral">—</span></div>
+        <div id="kpi-nps" class="kpi-val">—</div>
+        <div>
+          <div class="gauge-track"><div id="gauge-fill" class="gauge-fill" style="width:50%"></div></div>
+          <div class="gauge-scale"><span>-100</span><span>-50</span><span>0</span><span>+50</span><span>+100</span></div>
+        </div>
+      </article>
+      <article class="card kpi-card">
+        <div class="kpi-label">Respostas</div>
+        <div id="kpi-total" class="kpi-val">0</div>
+        <p id="kpi-period" class="kpi-sub">Todo o período</p>
+      </article>
+      <article class="card kpi-card">
+        <div class="kpi-label">Promotores (9–10)</div>
+        <div id="kpi-promoters" class="kpi-val" style="color:var(--green)">0.0%</div>
+        <p id="kpi-promoters-n" class="kpi-sub">0 respostas</p>
+      </article>
+      <article class="card kpi-card">
+        <div class="kpi-label">Neutros (7–8) / Detratores (0–6)</div>
+        <div class="kpi-val" style="font-size:1.45rem">
+          <span id="kpi-passives" style="color:var(--amber)">0.0%</span>
+          <span style="color:var(--border)">/</span>
+          <span id="kpi-detractors" style="color:var(--red)">0.0%</span>
+        </div>
+        <p id="kpi-other-n" class="kpi-sub">0 neutros • 0 detratores</p>
+      </article>
+    </section>
+
+    <section class="charts" aria-label="Gráficos de NPS">
+      <article class="card wide">
+        <h2 id="evo-title">Evolução do NPS por Mês</h2>
+        <p class="card-sub">Score NPS (-100 a +100) e volume de respostas em cada período</p>
+        <div class="chart-box"><canvas id="evo-chart"></canvas></div>
+      </article>
+      <article class="card">
+        <h2>Composição por Período (%)</h2>
+        <p class="card-sub">Participação percentual de Promotores, Neutros e Detratores</p>
+        <div class="chart-box"><canvas id="comp-chart"></canvas></div>
+      </article>
+      <article class="card">
+        <h2>Distribuição de Notas (0 a 10)</h2>
+        <p class="card-sub">Frequência de cada nota no intervalo filtrado</p>
+        <div class="chart-box"><canvas id="dist-chart"></canvas></div>
+      </article>
+    </section>
+
+    <section class="card" aria-label="Tabela consolidada">
+      <h2>Detalhamento por Período</h2>
+      <p class="card-sub">Resumo numérico por mês ou quarter</p>
+      <div style="overflow-x:auto">
+        <table>
+          <thead>
+            <tr>
+              <th>Período</th><th class="num">Respostas</th><th class="num">Promotores</th>
+              <th class="num">Neutros</th><th class="num">Detratores</th><th class="num">NPS</th><th>Zona</th>
+            </tr>
+          </thead>
+          <tbody id="tbody"></tbody>
+        </table>
+      </div>
+    </section>
+
+    <footer>
+      <span><strong>Fórmula:</strong> <code>NPS = % Promotores (9–10) − % Detratores (0–6)</code></span>
+      <span>Zonas (RD Station): Excelência (75–100) • Qualidade (50–74) • Aperfeiçoamento (0–49) • Crítica (&lt;0)</span>
+    </footer>
+  </div>
+
+  <script>
+    const state = { granularity: "month", startDate: "", endDate: "", activeQuick: "all", lastSource: null, range: {}, charts: {} };
+    const $ = (id) => document.getElementById(id);
+    const ZCOLOR = { excellence: "#10b981", quality: "#0ea5e9", improvement: "#f59e0b", critical: "#ef4444", no_data: "#94a3b8" };
+    const fmtNps = (v) => (v == null ? "—" : (v > 0 ? `+${v.toFixed(1)}` : v.toFixed(1)));
+    const fmtBr = (iso) => (iso ? iso.split("-").reverse().join("/") : "");
+
+    function setQuickActive(key) {
+      state.activeQuick = key;
+      document.querySelectorAll(".chip").forEach((c) => c.classList.toggle("active", c.dataset.r === key));
+    }
+
+    function queryStr() {
+      const p = new URLSearchParams({ granularity: state.granularity });
+      if (state.startDate) p.set("start_date", state.startDate);
+      if (state.endDate) p.set("end_date", state.endDate);
+      return p.toString();
+    }
+
+    function drawCharts(series, dist) {
+      if (typeof Chart === "undefined") return;
+      Object.values(state.charts).forEach((c) => c && c.destroy());
+      const labels = series.map((s) => s.label);
+
+      state.charts.evo = new Chart($("evo-chart"), {
+        data: {
+          labels,
+          datasets: [
+            { type: "bar", label: "Respostas", data: series.map((s) => s.total_responses), yAxisID: "yVol", backgroundColor: "rgba(14,165,233,.18)", borderColor: "rgba(14,165,233,.45)", borderWidth: 1, borderRadius: 6, maxBarThickness: 56, order: 2 },
+            { type: "line", label: "NPS", data: series.map((s) => s.nps), yAxisID: "yNps", borderColor: "#0f172a", borderWidth: 2.5, tension: 0.28, pointRadius: 4.5, pointHoverRadius: 6, pointBorderColor: "#fff", pointBorderWidth: 1.5, pointBackgroundColor: series.map((s) => ZCOLOR[s.zone] || "#0f172a"), order: 1 },
+          ],
+        },
+        options: {
+          responsive: true, maintainAspectRatio: false, interaction: { mode: "index", intersect: false },
+          plugins: {
+            tooltip: {
+              callbacks: {
+                afterBody(items) {
+                  const row = series[items[0]?.dataIndex];
+                  return row ? [`Zona: ${row.zone_label}`, `Promotores: ${row.promoters} (${row.promoters_pct}%)`, `Neutros: ${row.passives} (${row.passives_pct}%)`, `Detratores: ${row.detractors} (${row.detractors_pct}%)`] : [];
+                },
+              },
+            },
+          },
+          scales: {
+            yNps: { position: "left", min: -100, max: 100, title: { display: true, text: "NPS" }, grid: { color: "rgba(148,163,184,.18)" } },
+            yVol: { position: "right", beginAtZero: true, grid: { drawOnChartArea: false }, title: { display: true, text: "Respostas" }, ticks: { precision: 0 } },
+          },
+        },
+      });
+
+      state.charts.comp = new Chart($("comp-chart"), {
+        type: "bar",
+        data: {
+          labels,
+          datasets: [
+            { label: "Promotores (%)", data: series.map((s) => s.promoters_pct), backgroundColor: "#10b981", maxBarThickness: 64 },
+            { label: "Neutros (%)", data: series.map((s) => s.passives_pct), backgroundColor: "#f59e0b", maxBarThickness: 64 },
+            { label: "Detratores (%)", data: series.map((s) => s.detractors_pct), backgroundColor: "#ef4444", maxBarThickness: 64 },
+          ],
+        },
+        options: { responsive: true, maintainAspectRatio: false, scales: { x: { stacked: true }, y: { stacked: true, min: 0, max: 100, ticks: { callback: (v) => `${v}%` } } } },
+      });
+
+      state.charts.dist = new Chart($("dist-chart"), {
+        type: "bar",
+        data: {
+          labels: dist.map((d) => String(d.score)),
+          datasets: [{ label: "Respostas", data: dist.map((d) => d.count), borderRadius: 6, backgroundColor: dist.map((d) => (d.category === "promoter" ? "#10b981" : d.category === "passive" ? "#f59e0b" : "#ef4444")) }],
+        },
+        options: { responsive: true, maintainAspectRatio: false, plugins: { legend: { display: false } }, scales: { x: { title: { display: true, text: "Nota (0 a 10)" } }, y: { beginAtZero: true, ticks: { precision: 0 } } } },
+      });
+    }
+
+    function renderTable(series) {
+      const tb = $("tbody");
+      tb.replaceChildren();
+      if (!series.length) {
+        const tr = document.createElement("tr");
+        const td = document.createElement("td");
+        td.colSpan = 7; td.style.textAlign = "center"; td.style.color = "var(--soft)";
+        td.textContent = "Nenhuma resposta encontrada no período selecionado.";
+        tr.appendChild(td); tb.appendChild(tr);
+        return;
+      }
+      series.forEach((row) => {
+        const tr = document.createElement("tr");
+        [row.label, row.total_responses, `${row.promoters} (${row.promoters_pct.toFixed(1)}%)`, `${row.passives} (${row.passives_pct.toFixed(1)}%)`, `${row.detractors} (${row.detractors_pct.toFixed(1)}%)`, fmtNps(row.nps)].forEach((val, i) => {
+          const td = document.createElement("td");
+          if (i > 0) td.className = "num";
+          td.textContent = String(val);
+          tr.appendChild(td);
+        });
+        const ztd = document.createElement("td");
+        const badge = document.createElement("span");
+        badge.className = `badge b-${row.zone}`; badge.textContent = row.zone_label;
+        ztd.appendChild(badge); tr.appendChild(ztd);
+        tb.appendChild(tr);
+      });
+    }
+
+    async function load(allowReset = true) {
+      if (state.startDate && state.endDate && state.startDate > state.endDate) {
+        $("err-msg").textContent = "A data inicial não pode ser maior que a data final.";
+        $("err-msg").classList.remove("hidden");
+        return;
+      }
+
+      $("err-msg").classList.add("hidden");
+      $("csv-link").href = `/api/nps/export.csv?${queryStr()}`;
+      document.querySelectorAll(".seg-btn").forEach((b) => {
+        const active = b.dataset.g === state.granularity;
+        b.classList.toggle("active", active);
+        b.setAttribute("aria-pressed", String(active));
+      });
+
+      const refreshBtn = $("refresh-btn");
+      refreshBtn.disabled = true;
+      refreshBtn.textContent = "Atualizando...";
+
+      try {
+        const res = await fetch(`/api/nps?${queryStr()}`);
+        const data = await res.json();
+        if (!res.ok) {
+          $("err-msg").textContent = data.error || "Erro ao carregar dados.";
+          $("err-msg").classList.remove("hidden");
+          return;
+        }
+
+        const src = data.meta?.source;
+        const sourceChanged = Boolean(state.lastSource && src && state.lastSource !== src);
+        state.lastSource = src;
+
+        state.range = data.available_range || {};
+        const { min_date: minD, max_date: maxD } = state.range;
+        if (minD && maxD) {
+          $("start-date").min = minD; $("start-date").max = maxD;
+          $("end-date").min = minD; $("end-date").max = maxD;
+          $("range-hint").textContent = `Base disponível: ${fmtBr(minD)} a ${fmtBr(maxD)}`;
+
+          const outOfBounds = (state.endDate && state.endDate < minD) || (state.startDate && state.startDate > maxD);
+          if (sourceChanged && outOfBounds && allowReset) {
+            state.startDate = ""; state.endDate = "";
+            setQuickActive("all");
+            $("start-date").value = minD; $("end-date").value = maxD;
+            return await load(false);
+          }
+          if (!state.startDate && !state.endDate) {
+            $("start-date").value = minD; $("end-date").value = maxD;
+          }
+        }
+
+        const sb = $("source-badge");
+        sb.className = `badge ${src === "live" ? "b-live" : src === "mock_fallback" ? "b-fallback" : "b-neutral"}`;
+        sb.textContent = src === "live" ? "API Live" : src === "mock_fallback" ? "Fallback Simulado" : "Simulação";
+        $("updated-at").textContent = data.meta?.fetched_at ? `Atualizado às ${new Date(data.meta.fetched_at).toLocaleTimeString("pt-BR")}` : "";
+        $("fallback-banner").classList.toggle("hidden", src !== "mock_fallback");
+        $("fallback-reason").textContent = data.meta?.api_error ? `API retornou ${data.meta.api_error}.` : "";
+
+        const o = data.overall;
+        $("kpi-nps").textContent = fmtNps(o.nps);
+        $("zone-badge").className = `badge b-${o.zone}`; $("zone-badge").textContent = o.zone_label;
+        const pct = o.nps == null ? 0 : Math.max(0, Math.min(100, ((o.nps + 100) / 200) * 100));
+        $("gauge-fill").style.width = `${pct}%`;
+        $("gauge-fill").style.backgroundColor = ZCOLOR[o.zone] || ZCOLOR.no_data;
+
+        $("kpi-total").textContent = String(o.total_responses);
+        $("kpi-period").textContent = (state.startDate || state.endDate) ? `${fmtBr(state.startDate) || "início"} até ${fmtBr(state.endDate) || "hoje"}` : "Todo o período";
+        $("kpi-promoters").textContent = `${o.promoters_pct.toFixed(1)}%`;
+        $("kpi-promoters-n").textContent = `${o.promoters} respostas`;
+        $("kpi-passives").textContent = `${o.passives_pct.toFixed(1)}%`;
+        $("kpi-detractors").textContent = `${o.detractors_pct.toFixed(1)}%`;
+        $("kpi-other-n").textContent = `${o.passives} neutros • ${o.detractors} detratores`;
+
+        $("evo-title").textContent = data.granularity === "quarter" ? "Evolução do NPS por Quarter" : "Evolução do NPS por Mês";
+        drawCharts(data.series || [], data.score_distribution || []);
+        renderTable(data.series || []);
+      } catch (e) {
+        $("err-msg").textContent = `Erro de conexão: ${e.message}`;
+        $("err-msg").classList.remove("hidden");
+      } finally {
+        refreshBtn.disabled = false;
+        refreshBtn.textContent = "Atualizar";
+      }
+    }
+
+    $("filter-form").addEventListener("submit", (e) => {
+      e.preventDefault();
+      state.startDate = $("start-date").value;
+      state.endDate = $("end-date").value;
+      setQuickActive("");
+      load();
+    });
+    $("clear-btn").addEventListener("click", () => {
+      state.startDate = ""; state.endDate = "";
+      setQuickActive("all");
+      $("start-date").value = state.range.min_date || "";
+      $("end-date").value = state.range.max_date || "";
+      load();
+    });
+    $("refresh-btn").addEventListener("click", () => load());
+    document.querySelectorAll(".seg-btn").forEach((b) => b.addEventListener("click", () => {
+      if (state.granularity === b.dataset.g) return;
+      state.granularity = b.dataset.g;
+      load();
+    }));
+    document.querySelectorAll(".chip").forEach((b) => b.addEventListener("click", () => {
+      const { min_date: minD, max_date: maxD } = state.range;
+      if (!minD || !maxD) return;
+      setQuickActive(b.dataset.r);
+      if (b.dataset.r === "all") {
+        state.startDate = ""; state.endDate = "";
+        $("start-date").value = minD; $("end-date").value = maxD;
+        return load();
+      }
+      const [y, m, d] = maxD.split("-").map(Number);
+      let start = minD;
+      if (b.dataset.r === "1q") {
+        const qm = Math.floor((m - 1) / 3) * 3 + 1;
+        start = `${String(y).padStart(4, "0")}-${String(qm).padStart(2, "0")}-01`;
+      } else {
+        const back = b.dataset.r === "1y" ? 12 : 6;
+        const tot = y * 12 + (m - 1) - back;
+        const ty = Math.floor(tot / 12), tm = ((tot % 12) + 12) % 12;
+        const cd = Math.min(d, new Date(Date.UTC(ty, tm + 1, 0)).getUTCDate());
+        start = new Date(Date.UTC(ty, tm, cd)).toISOString().slice(0, 10);
+      }
+      state.startDate = start < minD ? minD : start; state.endDate = maxD;
+      $("start-date").value = state.startDate; $("end-date").value = maxD;
+      load();
+    }));
+    document.addEventListener("DOMContentLoaded", () => load());
+  </script>
+</body>
+</html>
