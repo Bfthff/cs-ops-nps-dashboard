@@ -28,7 +28,7 @@ MONTH_PT = {
 }
 SCORE_KEYS = ("score", "nps_score", "npsscore", "nps_value", "nota", "rating", "grade", "value", "nps")
 DATE_KEYS = (
-    "date", "created_at", "createdat", "submitted_at", "submittedat",
+    "response date", "date", "created_at", "createdat", "submitted_at", "submittedat",
     "responded_at", "respondedat", "survey_date", "surveydate", "timestamp", "data",
 )
 ENVELOPE_KEYS = ("data", "results", "responses", "nps", "items", "surveys")
@@ -99,7 +99,7 @@ def parse_date(value: Any) -> date | None:
         return datetime.fromisoformat(text[:-1] + "+00:00" if text.endswith("Z") else text).date()
     except ValueError:
         pass
-    for fmt in ("%Y-%m-%d", "%d/%m/%Y", "%Y/%m/%d", "%Y-%m-%d %H:%M:%S"):
+    for fmt in ("%Y-%m-%d %H:%M:%S %z", "%Y-%m-%d", "%d/%m/%Y", "%Y/%m/%d", "%Y-%m-%d %H:%M:%S"):
         try:
             return datetime.strptime(text, fmt).date()
         except ValueError:

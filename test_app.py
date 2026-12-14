@@ -69,16 +69,21 @@ class TestNPSDashboard(unittest.TestCase):
         self.assertEqual(quarterly[1]["nps"], 0.0)
 
     def test_normalize_records_formats_and_invalid_schema(self) -> None:
-        payload = [
-            {"date": "2025-01-10", "score": 10},
-            {"createdAt": "2025-02-15T14:30:00Z", "nota": "8"},
-            {"submitted_at": "20/03/2025", "rating": 5},
-            {"created_at": "Wed, 15 Apr 2025 00:00:00 GMT", "npsScore": 9},
-            {"date": "2025-05-01", "score": 11},  # inválido
-        ]
+        payload = {
+            "success": True,
+            "data": [
+                {"Id": "168156608", "Score": "6", "Response Date": "2025-09-07 14:59:44 -0300", "Metric Type": "NPS"},
+                {"date": "2025-01-10", "score": 10},
+                {"createdAt": "2025-02-15T14:30:00Z", "nota": "8"},
+                {"submitted_at": "20/03/2025", "rating": 5},
+                {"created_at": "Wed, 15 Apr 2025 00:00:00 GMT", "npsScore": 9},
+                {"date": "2025-05-01", "score": 11},  # inválido
+            ],
+        }
         recs = nps_app.normalize_records(payload)
-        self.assertEqual(len(recs), 4)
-        self.assertEqual([r["score"] for r in recs], [10, 8, 5, 9])
+        self.assertEqual(len(recs), 5)
+        self.assertEqual([r["score"] for r in recs], [10, 8, 5, 9, 6])
+        self.assertEqual(recs[-1]["date"], date(2025, 9, 7))
 
         with self.assertRaises(ValueError):
             nps_app.normalize_records([{"foo": "bar"}])
